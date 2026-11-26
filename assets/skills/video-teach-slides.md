@@ -60,6 +60,7 @@ window.teachTransition = 480       // 页内一拍动画播完要多久
 
 - **一页一个主题，不超过 6 个 fragment**（排版约定，不由代码强制）。fragment 太多，旁白和画面会互相追；正文超过 10 行就该换页。
 - 字号按 1080p 观看距离定：标题 44–48px，正文 32–40px，注释不小于 24px。默认 16:9，`reveal` 会把内容缩放填满，字号写小等于看不清。
+- **底部留给烧入字幕**：1080p 下正文要停在**行 900 以上**，最下面 180 px（画面高的 1/6，按画面高度等比）是字幕带。拼装时这一句的旁白被烧进那条带——单行字形占行 969–1032，45 字折两行占 911–1023。`reveal` 是垂直居中的，内容一多就会压下来，压到的正是被字幕盖住的位置；所以行数多了就减行或换页，别指望版面自己躲开。`burn_subtitles: false`（或本机 ffmpeg 没有 libass）时不烧字幕，也就没有这条限制。**约定，不由代码强制**：从 HTML 看不出元素最终落在哪一行，plan 不判。
 - 字体栈带中文：`"PingFang SC", "Noto Sans SC", system-ui`，不指定会在录制时回落到衬线字体。
 - **公式优先用 HTML/CSS**。插件不带 MathJax/KaTeX；要就自己 vendored 一份脚本进 deck，**不能引 CDN**。也不要把 LaTeX 塞进 reveal 的 Markdown 插件再由插件 shell 调用——录屏进程不该有执行外部命令的路径。录屏时页面上**不能有外部网络依赖**（CDN 字体、图片都会抖）。
 - **只改时长，不要覆盖 `transition`**。模板给了 `--teach-dur: 480ms`，而 reveal.css 给 `.reveal .fragment` 的默认过渡是 `all .2s`。要改节奏就在 section 上覆盖变量：
@@ -191,6 +192,7 @@ window.teachTransition = 480       // 页内一拍动画播完要多久
 - `teachReady` 在 `initialize()` 的 `then` 里置 true；首屏（还没调 `teachCue` 时）就是能直接开录的版面，不是空白页。
 - 页模式切到一页时一个拍都不亮（`Reveal.slide(n, 0, -1)`）。
 - 该有的全局都在：`teachReady` 永远，`teachCue` 有节拍或 `enter > 0` 时，`teachPage` 页模式与多页 cue 模式。
+- 内容没有压到底部字幕带：烧字幕时（默认）1080p 下最下面一行文字停在行 900 以上。
 - 每页 fragment 数不少于稿件在这一页用到的最大编号；`data-teach-stage` 的容器自己不是 fragment，但同页要有足够多的 fragment 给它数拍，`data-step` 初值写 `"1"`。
 - 声明了 `teachPageTransition`（reveal `fade` 就是 500）与 `teachTransition`（等于这页最长的动效）；deck 里没有整体覆盖 `transition` 的规则。
 - 稿件写了 `meta.transition` 时：切页动画是真的有、`autoAnimateDuration` 与 `durationMs` 对齐、转场落点那页的 `enter` 状态不是空页。
