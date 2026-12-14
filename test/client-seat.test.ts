@@ -11,7 +11,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   BUNDLE_CONFIG_SEAT,
-  SETTINGS_TAB_SEAT,
+  SETTINGS_SECTION_SEAT,
   installConfigCard,
   type SeatHost,
 } from '../src/client/config-card-seat.ts'
@@ -95,24 +95,24 @@ describe('config card seat policy', () => {
     const fake = fakeHost([BUNDLE_CONFIG_SEAT])
     const stop = installConfigCard(fake.host, {
       official: () => fake.slots.register({ name: BUNDLE_CONFIG_SEAT, key: 'dsh-video-forge' }, null),
-      settingsTab: () => fake.slots.register({ name: SETTINGS_TAB_SEAT, id: 'video-forge' }, null),
+      settingsSection: () => fake.slots.register({ name: SETTINGS_SECTION_SEAT, id: 'video-forge' }, null),
     })
     expect([...fake.entries.keys()]).toEqual([`${BUNDLE_CONFIG_SEAT}\u0000dsh-video-forge`])
     stop()
     expect(fake.entries.size).toBe(0)
   })
 
-  it('falls back to the Settings list when the official seat is absent, and migrates later', () => {
-    const fake = fakeHost([SETTINGS_TAB_SEAT])
+  it('falls back to its own Settings page when the official seat is absent, and migrates later', () => {
+    const fake = fakeHost([SETTINGS_SECTION_SEAT])
     const refused = vi.fn()
     const stop = installConfigCard(fake.host, {
       official: () => fake.slots.register({ name: BUNDLE_CONFIG_SEAT, key: 'dsh-video-forge' }, null),
-      settingsTab: () => fake.slots.register({ name: SETTINGS_TAB_SEAT, id: 'video-forge' }, null),
+      settingsSection: () => fake.slots.register({ name: SETTINGS_SECTION_SEAT, id: 'video-forge' }, null),
       onRefused: refused,
     })
 
     // Occupies the fallback only, and says why once instead of on every retry.
-    expect([...fake.entries.keys()]).toEqual([`${SETTINGS_TAB_SEAT}\u0000video-forge`])
+    expect([...fake.entries.keys()]).toEqual([`${SETTINGS_SECTION_SEAT}\u0000video-forge`])
     expect(refused).toHaveBeenCalledTimes(1)
     expect(refused.mock.calls[0]?.[0]).toBe(BUNDLE_CONFIG_SEAT)
 
@@ -129,10 +129,10 @@ describe('config card seat policy', () => {
     // Re-entrancy is the failure this guards: `slots/changed` fires from inside
     // register, so an unguarded reconcile would register into the seat it is
     // leaving and throw "already has an entry for key".
-    const fake = fakeHost([SETTINGS_TAB_SEAT])
+    const fake = fakeHost([SETTINGS_SECTION_SEAT])
     const stop = installConfigCard(fake.host, {
       official: () => fake.slots.register({ name: BUNDLE_CONFIG_SEAT, key: 'dsh-video-forge' }, null),
-      settingsTab: () => fake.slots.register({ name: SETTINGS_TAB_SEAT, id: 'video-forge' }, null),
+      settingsSection: () => fake.slots.register({ name: SETTINGS_SECTION_SEAT, id: 'video-forge' }, null),
     })
     expect(() => { fake.declare(BUNDLE_CONFIG_SEAT) }).not.toThrow()
     expect(fake.entries.size).toBe(1)
@@ -144,7 +144,7 @@ describe('config card seat policy', () => {
     const fake = fakeHost([])
     const stop = installConfigCard(fake.host, {
       official: () => fake.slots.register({ name: BUNDLE_CONFIG_SEAT, key: 'dsh-video-forge' }, null),
-      settingsTab: () => fake.slots.register({ name: SETTINGS_TAB_SEAT, id: 'video-forge' }, null),
+      settingsSection: () => fake.slots.register({ name: SETTINGS_SECTION_SEAT, id: 'video-forge' }, null),
     })
     expect(fake.entries.size).toBe(0)
     expect(() => { stop() }).not.toThrow()
@@ -154,7 +154,7 @@ describe('config card seat policy', () => {
     const fake = fakeHost([])
     const stop = installConfigCard(fake.host, {
       official: () => fake.slots.register({ name: BUNDLE_CONFIG_SEAT, key: 'dsh-video-forge' }, null),
-      settingsTab: () => fake.slots.register({ name: SETTINGS_TAB_SEAT, id: 'video-forge' }, null),
+      settingsSection: () => fake.slots.register({ name: SETTINGS_SECTION_SEAT, id: 'video-forge' }, null),
     })
     stop()
     fake.declare(BUNDLE_CONFIG_SEAT)

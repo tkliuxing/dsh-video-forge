@@ -12,10 +12,11 @@ models only.
 
 ## Requirements
 
-- **DSH 0.2.x**, release candidates included. The package declares
-  `engines.dsh` (`^0.2.0-rc.1 || ^0.2.1-rc.2`), and DSH refuses to install a
-  plugin whose declared range the running build does not satisfy; no silent
-  loading of a plugin built against API the host does not have.
+- **DSH 0.2.x or 0.3.x**, release candidates included. The package declares
+  `engines.dsh` (`^0.2.0-rc.1 || ^0.2.1-rc.2 || ^0.3.0-rc.1`), and DSH refuses
+  to install a plugin whose declared range the running build does not satisfy;
+  no silent loading of a plugin built against API the host does not have. Both
+  lines are installed and exercised, not assumed: see `docs/DESIGN.md` §13.
 - **Node** `^22.19.0 || >=24.0.0`.
 - An account and API key with at least one supported provider (Volcengine ARK
   Seedance, MiniMax, or an OpenAI-Videos-compatible gateway). Nothing is

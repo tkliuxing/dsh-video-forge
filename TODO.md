@@ -297,6 +297,22 @@
 - **出处**：[`docs/TEACH-VIDEO.md`](docs/TEACH-VIDEO.md) §27 · [`docs/SKILL-CONSISTENCY.md`](docs/SKILL-CONSISTENCY.md) §八（复核发现）
 - 实现记录：待
 
+### [ ] C18 测试套件只覆盖钉住的那一条宿主线
+
+- **做什么**：让 `pnpm test` 在 0.2.x 与 0.3.x 两套 devDependencies 下都能跑。现在卡在测试自己的装配上：`test/stream-route-wiring.test.ts` 按 0.3.0 的 `connection.authentication` 服务装 `HostConnectionService`（两参数 + 先挂凭据注册表），0.2.x 的构造是三参数、且没有这个服务。要跑两条线，得把这个 helper 做成按宿主版本取路（或改成一个不依赖连接服务内部的替身）。
+- **为什么**：`engines.dsh` 现在还声明支持 0.2.x，而 0.2.x 这一侧的证据只有"`src/` 对 0.2.2-rc.5 类型 tsc 通过 + 隔离实例装了能起、路由 200"。那是真证据，但不是"全量测试在 0.2 上绿"。两者别混着说。
+- **成本/前提**：免费。要先决定值不值：devDependencies 每次只钉一条线，这条改动只为多一条证据；若 0.2 线随上游 `latest` 退役，直接删掉该声明更省事。
+- **出处**：[`docs/DESIGN.md`](docs/DESIGN.md) §13（2026-12-14 兼容性实测表 + 版本说明）· `test/stream-route-wiring.test.ts` 的 `mounted()`
+- 实现记录：待
+
+### [ ] C19 回退座位 `settings.section` 没有真浏览器证据
+
+- **做什么**：在没有插件管理页的组合里（把 `@deepseek-ai/dsh-client-ui-plugin-manager` 从 profile 里关掉）开一次隔离实例，确认配置卡改从 Settings 里自己那一页出现、能读能写。
+- **为什么**：0.3.0 删掉了 `settings.plugins.tab`，回退位从"Settings → Plugins 的一个 tab"换成"插件自己的设置页"（§5）。2026-12-14 的真浏览器实测只覆盖了**主位**（`plugins.bundle.config`，详情页 1 处 `data-plugin-config`）；回退位有单元测试（`test/client-seat.test.ts` 的假注册表）和 `test/client-apply.test.ts` 的坐位断言，但没在真浏览器里看过一眼。
+- **成本/前提**：免费。改 profile 的 patch 层关掉插件管理器即可，不要动用户在跑的实例。
+- **出处**：[`docs/DESIGN.md`](docs/DESIGN.md) §5（座位表与三条理由之二）· §13（2026-12-14 实测表）
+- 实现记录：待
+
 ---
 
 ## D. 未决：要拍板，或要外部信息

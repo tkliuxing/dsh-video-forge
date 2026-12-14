@@ -176,7 +176,7 @@ dsh-video-studio/               # 目录名；npm 包名 = dsh-video-forge
 |---|---|
 | `tool.call.toolview`（按工具名 keyed） | `video_generate` 卡片是主要工作界面：实时状态与进度、播放器、产物位置、视频被移走或删除时明确提示、排队或运行中可取消。`video_status`、`video_cancel` 与旧的 `video_export` 是紧凑行 |
 | `shell.overlay`（badge） | 有任务在进行时显示数量，空闲时 `return null` |
-| `plugins.bundle.config`（主）→ `settings.plugins.tab`（回退） | 供应商与模型配置：从预设目录里挑（可加多个）、协议/默认供应商/默认模型都是选项、Base URL、Key（掩码显示 + 可写入）、模型能力矩阵（§8.1） |
+| `plugins.bundle.config`（主）→ `settings.section`（回退） | 供应商与模型配置：从预设目录里挑（可加多个）、协议/默认供应商/默认模型都是选项、Base URL、Key（掩码显示 + 可写入）、模型能力矩阵（§8.1） |
 | `sidebar.right.pane.tab`（M5） | 「视频」面板：右侧栏的 page tab，按镜头分组列出本工作区的成片、进行中与失败的片子，展开即播（§19） |
 | `sidebar.right.tab.document`（M5） | 文件查看器的 mp4 渲染器：`renders/` 里的片子直接在同一个 tab 里播，工具栏仍是宿主那一套 |
 | `conversation.input.right`（M6） | 「视频模型」chip：本会话的供应商/模型 + 时长/分辨率/画幅，点开是模型列表与参数菜单；未选就是"自动"，交给清单与设置（§20） |
@@ -194,7 +194,7 @@ dsh-video-studio/               # 目录名；npm 包名 = dsh-video-forge
 **三条座位选择的理由**（都在开发手册里踩过）：
 
 1. **常驻面板不放浮层**。`shell.overlay` 的官方定位是 badge、toast、status pill，该层是 `pointer-events: none` + `> * { auto }`，铺满的 wrapper 会挡住整个应用。M2 的工作台放在 `main` + `sidebar.panellist`（同一个 id），M3.4 已删除。
-2. **配置卡的家是 `plugins.bundle.config`**，以包名为 key 渲染在该 bundle 的详情页；`settings.plugins.tab` 是没有插件管理页时的唯一回退位。两个座位同时注册会重复，所以 `config-card-seat.ts` 采用"先试主位 → 被拒则回退 → 主位晚到时迁移"（`register` 对未声明座位抛错，这个拒绝就是回退信号；`slots/changed` 在 `register`/dispose 内部同步触发，所以需要重入闩锁）。
+2. **配置卡的家是 `plugins.bundle.config`**，以包名为 key 渲染在该 bundle 的详情页；没有插件管理页时回退到插件自己的设置页 `settings.section`（2026-12-14 改：dsh 0.3.0 删掉了 Settings → Plugins 那一页，`settings.plugins.tab` 这个座位随之消失，`dsh-client-ui-settings-plugins` 也不再发布；`settings.section` 两条线都有，由设置外壳声明）。两个座位同时注册会重复，所以 `config-card-seat.ts` 采用"先试主位 → 被拒则回退 → 主位晚到时迁移"（`register` 对未声明座位抛错，这个拒绝就是回退信号；`slots/changed` 在 `register`/dispose 内部同步触发，所以需要重入闩锁）。副产物：主位在时回退位不装，所以配置卡仍然只出现在一个地方。
 3. **配置读写走 `ctx.configForms`**（经 `ctx.get('configForms')` 取，避免插件与宿主的 cordis 类型身份不一致），写用 `mutate([{ op:'set', path, value }])`：拒绝返回 `false`，传输失败才 reject。命名空间是 profile 行的 `id`（`video-forge`），所以要等 `whileServed(['video-forge'])` 成立再注册。
 
 卡片只从 `ToolCallBlock` 的 args / content / meta 和注入的 `liveTasks` 派生，畸形输入回退为通用行。媒体播放走 §9 的自建路由。
@@ -468,6 +468,7 @@ Config 用 **schemastery**（`@deepseek-ai/schemastery`，DSH 的设置层就是
 - **审批**：模型工具调用走 DSH 既有审批与权限档位，插件不自行放宽。
 - **密钥**：只留宿主进程，浏览器只看到掩码与 token 化媒体 URL。
 - **流路由的认证（M5）**：`/api/video-forge/stream` 挂在 harness 的 `/api` 连接通道上——宿主/来源校验、浏览器凭据、以及"非 owner principal 一律 403"都由连接服务做，插件这一侧不再重复写信任门（写了反而会与 harness 的策略分叉）。媒体路由 `/video-forge/media` 的信任门不能丢：它不在那条通道上。
+- **自有路由的 auth 策略显式声明（2026-12-14）**：dsh 0.2.x 的 `WebRoute` 没有 auth 字段（注册即成匿名可达），0.3.0 加了 `auth` 且**默认 `required`**。两条自有路由都写 `auth: 'anonymous'`，理由各自成立：媒体路由的门是路径里那 128 位 token（harness 不认识它），面板 API 由已经登录的页面读取。写成显式声明而不是跟着默认值走，是因为这个默认值已经变过一次；`auth` 字段在 0.2.x 的宿主上会被忽略，所以声明对两条线是同一份代码。
 - **合规**：`gemini-veo`（浏览器 cookie 逆向通道）默认关闭并显式警告；优先可灵官方 API/MCP 等有授权的通道。
 - **上游预稳定**：声明 `dsh.engines.dsh` + 锁步 peer，并用既有的四级证据链做定期兼容性巡检。
 
@@ -499,6 +500,12 @@ Config 用 **schemastery**（`@deepseek-ai/schemastery`，DSH 的设置层就是
 > 2026-10-19（M5）起，隔离实例的 CLI 用 npm 实包 **`@deepseek-ai/dsh@0.2.1-rc.2`**，插件的 devDependencies 同步钉在 0.2.1-rc.2；`peerDependencies` 区间不变。M2–M4 的记录用的是 0.2.0-rc.2。
 >
 > 2026-11-26 复核：npm `latest` 与日常在跑的那个 checkout 都已是 **0.2.2-rc.5**，而 devDependencies 仍停在 0.2.1-rc.2。这是声明滞后，不影响加载：宿主 `plugin-compatibility.ts` 的 `satisfies()` 固定 `includePrerelease: true`，`^0.2.1-rc.2` 的上界 0.3.0 覆盖 0.2.2。**核对版本以当次 `npm view @deepseek-ai/dsh dist-tags` 为准**，别照本文的历史值。
+>
+> **2026-12-14 兼容性更新：声明与 devDependencies 一起升到 0.3.0-rc.1，并保留 0.2.x 支持。** 当次信号：npm `dist-tags` = `next` 0.3.0-rc.1 / `latest` 0.2.2-rc.5 / `alpha` 0.3.0-alpha.1，日常在跑的 checkout 就是 tag `dsh-v0.3.0-rc.1`。
+>
+> **这不是"声明滞后"，是已经断了的加载。** 上一版的 `engines.dsh: ^0.2.0-rc.1 || ^0.2.1-rc.2` 在 0.3.0-rc.1 宿主上**被判为不满足**：宿主 `satisfies()` 带 `includePrerelease: true` 时，`^0.2.1-rc.2` 的上界归一成 `<0.3.0-0`，而 `0.3.0-rc.1 > 0.3.0-0`，于是整段区间落空（0.2.x 宿主照旧满足，所以 11-26 那次只对 0.2.2 复核就看不出来）。两个可复现的证据：`evaluatePluginCompatibility({engines:{dsh:'^0.2.0-rc.1 || ^0.2.1-rc.2'}}, {}, '0.3.0-rc.1')` 返回不兼容；在 0.3.0-rc.1 的隔离实例里 `dsh plugin add dsh-video-forge@0.4.0`（npm 已发布的那版）→ exit 1 `installation rejected … incompatible with dsh 0.3.0-rc.1`。同一个原因解释了用户正在跑的 3080：profile 用 `link:` 挂本仓库，条目按这条声明被跳过，所以插件的自有路由答 404。
+>
+> 声明现在是 `^0.2.0-rc.1 || ^0.2.1-rc.2 || ^0.3.0-rc.1`，peer 同步加第三段，`@deepseek-ai/cordis` peer/dev 提到 `~4.2.0` / `4.2.0`（宿主 0.3.0-rc.1 用 4.2.0），`cordis-plugin-loader` 1.2.0，运行时依赖 `schemastery ~3.20.0`（宿主 3.20.0）。`dsh-client-ui-settings-plugins` 从 devDependencies 移除：0.3.0 不再发布这个包（详见 §5 座位表）。本仓库 devDependencies 只钉一条线，所以**测试套件对应的是 0.3 线**；0.2 线由"同一份 `src/` 对 0.2.2-rc.5 类型 `tsc --noEmit` 通过"+ 隔离实例实装冒烟支撑，不要把它读成"0.2 上跑过全量测试"（TODO C18）。
 
 - 正在运行的实例是 `http://127.0.0.1:3080/`（`DSH_HOME=~/.dsh`、profile `web`），它是用户的工作环境：往里装插件、改设置、跑付费生成都会污染真实配置与会话。
 - 验证实例固定参数：
@@ -518,6 +525,25 @@ Config 用 **schemastery**（`@deepseek-ai/schemastery`，DSH 的设置层就是
 - **环境必须清干净**：DSH 会通过环境变量把"我是哪个实例"传下去（`DSH_HOME` / `DSH_PROFILE` / `DSH_PROFILE_DIR` / `DSH_SESSION_ID` / `DSH_SHELL` / `DSH_WEB_URL`）。从当前会话里直接起第二个实例会**继承**这些值，`--profile web` 会立刻报 `select a profile only once`。验证实例要这样起：
   `env -u DSH_PROFILE -u DSH_PROFILE_DIR -u DSH_SESSION_ID -u DSH_SHELL -u DSH_WEB_URL DSH_HOME=/tmp/… dsh web --port 34781 --no-open`
   （`--no-open` 是必须的：默认会去开你桌面上的浏览器。）
+
+**2026-12-14 兼容性实测（隔离实例，端口 34783，npm 实包 `@deepseek-ai/dsh@0.3.0-rc.1`，插件用 `pnpm pack` 的 tarball）**：
+
+| 检查 | 结果 |
+|---|---|
+| 版本门禁求值（宿主自己的函数） | `evaluatePluginCompatibility(manifest, {}, v)`：`0.2.0-rc.2` / `0.2.2-rc.5` / `0.3.0-rc.1` / `0.3.0` / `0.3.9` → `undefined`（兼容）；`0.4.0` → 报 `engines.dsh` 不满足。别用裸 semver 判（`includePrerelease` 是宿主的例外规则） |
+| 安装门禁（正向） | `dsh plugin --profile web add dsh-video-forge-0.4.0.tgz` → exit 0，无 preflight 拒绝 |
+| 安装门禁（**负对照**） | 同环境装一个 `engines.dsh: ^0.0.1` 的假包 → exit 1，`installation rejected … incompatible with dsh 0.3.0-rc.1`，并回滚 `package.json` / 锁文件 / `node_modules`。门禁真的在跑 |
+| 安装门禁（**回归对照**） | 同一环境装 **npm 已发布的 `dsh-video-forge@0.4.0`**（旧声明）→ exit 1，`incompatible with dsh 0.3.0-rc.1: requirements {"engines.dsh":"^0.2.0-rc.1 || ^0.2.1-rc.2"}`。这条就是这次更新的原因，也解释了正在跑的 3080 为什么没有这个插件 |
+| composition | `--profile web --dump-config` 里有 `id: video-forge / name: dsh-video-forge`，无跳过与不兼容标记 |
+| 启动层 | `__DSH_BOOT__` 报 `release 0.3.0-rc.1`（commit `644b8bf`）、94 个 entries，含 `dsh-video-forge` 与其 `inject` 9 项；客户端 bundle `GET /plugins/??dsh-video-forge/client.js` → 200、234,991 B，包内可查到 `settings.section`、`plugins.bundle.config`、`video-forge.model`、`video-forge.badge` |
+| 自有路由（匿名可达） | `GET /video-forge/api/overview` → **200**。这条同时是 `auth: 'anonymous'` 声明的证据：0.3.0 的默认 policy 是 `required`，不写这一句就会 401/503 |
+| `/api` 通道仍然受控（负对照） | `GET /api/video-forge/stream?path=…` 不带 cookie → **401**（harness 的 `/api` 门）；带启动时打印的 token cookie → 路由被命中，由插件处理器回答（指向不存在的文件时 404） |
+| 真浏览器（headless Chromium，playwright-core） | console/page error **0**；对话栏出现「Video model」chip（`conversation.input.right`）；Plugins → Video Forge 详情页里 `[data-plugin-config]` 正好 **1 处**，`Default provider` / `Default model` / `Save` / `Provider` / `Artifact directory` 全部在渲染结果里（主位 `plugins.bundle.config` 仍是它落的位置） |
+| 0.2 线冒烟（同一 tarball，端口 34784，npm 实包 `0.2.2-rc.5`） | 安装 exit 0；`__DSH_BOOT__` 报 `release 0.2.2-rc.5`（commit `3f85d88`）、76 个 entries，含本插件；`GET /video-forge/api/overview` → 200 |
+| 测试套件 | `pnpm run build` + `pnpm test` 对 0.3.0-rc.1 的 devDependencies：**798 通过 / 8 跳过**（57 个文件，2 个跳过的是需要外部程序的用例）。同一份 `src/` 对 0.2.2-rc.5 类型 `tsc --noEmit` 通过（只 `src`+`fixtures`，因为测试里装配 0.3 才有的 `connection.authentication`） |
+| 收尾 | `lsof` + `ps` 复核 34783 / 34784 均已释放、无孤儿进程；用户在跑的 3080 实例全程未被使用 |
+
+这一轮修掉的三处真实断裂（都不是声明问题，是 0.3.0 的行为变化）：`settings.plugins.tab` 座位被删（→ `settings.section` 回退）、`HostConnectionService` 的凭据校验拆成独立服务 `connection.authentication`（宿主构造改成两参数，测试按新装配重建）、`WebRoute.auth` 默认从"匿名"变成 `required`（→ 显式声明，见 §11）。
 
 **2026-10-13 隔离实例实测结果（`DSH_HOME=/tmp/dsh-video-studio-verify/home`、端口 34781、npm 实包 `@deepseek-ai/dsh@0.2.0-rc.2`）**：
 

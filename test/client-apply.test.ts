@@ -152,7 +152,7 @@ const ALL_SEATS = [
   'sidebar.panellist',
   'shell.overlay',
   'plugins.bundle.config',
-  'settings.plugins.tab',
+  'settings.section',
   'sidebar.right.pane.tab',
   'sidebar.right.tab.document',
 ]
@@ -223,12 +223,12 @@ describe('client apply', () => {
     expect(b.effects.some(label => label.includes('configuration card'))).toBe(true)
   })
 
-  it('falls back to the Settings list when the official seat is undeclared', () => {
-    const b = bench(['tool.call.toolview', 'settings.plugins.tab'])
+  it('falls back to its own Settings page when the official seat is undeclared', () => {
+    const b = bench(['tool.call.toolview', 'settings.section'])
     apply(b.ctx)
 
     expect(b.registrations.some(entry => entry.options['name'] === 'plugins.bundle.config')).toBe(false)
-    const fallback = b.registrations.find(entry => entry.options['name'] === 'settings.plugins.tab')
+    const fallback = b.registrations.find(entry => entry.options['name'] === 'settings.section')
     expect(fallback?.options['id']).toBe(NS)
     expect((fallback?.options['label'] as () => string)()).toBe('t:config.title')
   })

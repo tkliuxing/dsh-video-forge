@@ -195,12 +195,28 @@ export function apply(ctx: Context, config: VideoForgeConfig): void {
    */
   let streamRegistered = false
 
+  /**
+   * The auth policy both own routes keep, and the reason it is written out.
+   *
+   * dsh 0.2.x had no auth field on a named route: every route the plugin
+   * registered was reachable by whoever could reach the port. dsh 0.3.0 added
+   * `auth`, defaulting to `required`, which would put both routes behind the
+   * harness's credential check. Their documented gates are not that check — the
+   * media route is gated by the 128-bit token in its path, and the panel API is
+   * read by a page that already holds the plugin's own session — so the policy
+   * is declared instead of inherited from a default that moved. The spread keeps
+   * this compiling against 0.2.x route types, which have no such field and whose
+   * server ignores it.
+   */
+  const ANONYMOUS_ROUTE = { auth: 'anonymous' as const }
+
   // The media route is registered through an effect because (unlike
   // `tools.register`) `webServer.register` returns a bare disposer that the
   // plugin fiber does not own.
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: MEDIA_ROUTE_PREFIX,
+    ...ANONYMOUS_ROUTE,
     handler: mediaHandler(ledger),
   }), `video-forge: GET ${MEDIA_ROUTE_PREFIX}/<task>/<token>/<name>`)
 
@@ -209,6 +225,7 @@ export function apply(ctx: Context, config: VideoForgeConfig): void {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: PANEL_ROUTE_PREFIX,
+    ...ANONYMOUS_ROUTE,
     handler: panelHandler(runtime, () => ({ stream: streamRegistered })),
   }), `video-forge: ${PANEL_ROUTE_PREFIX}/<action>`)
 

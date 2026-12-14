@@ -11,7 +11,7 @@
  *   separate workbench page: the conversation is where videos are made.
  * - `shell.overlay` — a progress badge, which is what that layer is for (badges,
  *   toasts, status pills; no owner props, and its children are clickable).
- * - `plugins.bundle.config` with `settings.plugins.tab` as the fallback — the
+ * - `plugins.bundle.config` with `settings.section` as the fallback — the
  *   configuration card, via `config-card-seat.ts`.
  *
  * `configForms` is how the card reads and writes the plugin's own settings: the
@@ -41,7 +41,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { ProgressBadge } from './badge.tsx'
 import { VideoActionRow, VideoGenerateRow, VideoStatusRow } from './cards.tsx'
-import { BUNDLE_CONFIG_SEAT, SETTINGS_TAB_SEAT, installConfigCard } from './config-card-seat.ts'
+import { BUNDLE_CONFIG_SEAT, SETTINGS_SECTION_SEAT, installConfigCard } from './config-card-seat.ts'
 import { createLiveTasks } from './live-tasks.ts'
 import { ModelChip } from './model-chip.tsx'
 import { loadPanel, type WorkspaceFilesRemoteLike } from './panel-data.ts'
@@ -187,8 +187,8 @@ export function apply(ctx: Context): void {
       { name: BUNDLE_CONFIG_SEAT, key: BUNDLE_NAME, locale: NS, inject: () => face },
       SettingsCard,
     ),
-    settingsTab: () => ctx.slots.register(
-      { name: SETTINGS_TAB_SEAT, id: NS, order: 30, label: () => t('config.title'), locale: NS, inject: () => face },
+    settingsSection: () => ctx.slots.register(
+      { name: SETTINGS_SECTION_SEAT, id: NS, order: 30, label: () => t('config.title'), locale: NS, inject: () => face },
       SettingsCard,
     ),
     onRefused: (seat, error) => {

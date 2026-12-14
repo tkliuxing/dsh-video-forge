@@ -13,7 +13,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import { HostConnectionService } from '@deepseek-ai/dsh-client-connection'
+import { ConnectionAuthentication, HostConnectionService } from '@deepseek-ai/dsh-client-connection'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { STREAM_ROUTE_PATH, registerStreamRoute, type StreamScope } from '../src/stream-route.ts'
 import { hostWorkspaceFs } from '../src/workspace-fs.ts'
@@ -26,7 +26,14 @@ beforeAll(async () => {
   await writeFile(clip, 'tiny-video-bytes')
 })
 
-/** Mount a bare connection service (no web server, no auth) and hand back its shared handler. */
+/**
+ * Mount a bare connection service and hand back its shared handler.
+ *
+ * dsh 0.3.0 made the credential registry a separate service the connection reads
+ * through its own injection (`connection.authentication`), so the double has to
+ * mount that registry first and construct the connection inside its scope. There
+ * is still no web server: this file talks to the shared Fetch handler directly.
+ */
 async function mounted(): Promise<{
   readonly ctx: Context
   readonly connection: HostConnectionService
@@ -35,8 +42,11 @@ async function mounted(): Promise<{
 }> {
   const ctx = new Context()
   const fiber = ctx.plugin((pluginCtx) => {
-    // The auth object is only read on the web-server path this test never takes.
-    new HostConnectionService(pluginCtx, [], {} as never)
+    new ConnectionAuthentication(pluginCtx)
+    // No trusted authorities: the web-server path that reads them is never taken.
+    pluginCtx.inject(['connection.authentication'], (connectionCtx) => {
+      new HostConnectionService(connectionCtx, [])
+    })
   })
   await fiber.await()
   const connection = ctx.get('connection') as HostConnectionService

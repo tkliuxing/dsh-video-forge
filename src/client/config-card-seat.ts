@@ -3,9 +3,14 @@
  *
  * dsh 0.1.7 moved a bundle's own configuration out of Settings: the sidebar's
  * Plugins page owns it now, and `plugins.bundle.config` — keyed by the bundle's
- * package name — is the seat that page renders on the bundle's own page. The
- * Settings list still declares `settings.plugins.tab`, and it is the only seat
- * available on a deployment that does not mount the plugin manager page.
+ * package name — is the seat that page renders on the bundle's own page.
+ *
+ * The fallback used to be `settings.plugins.tab`, the tab a plugin's card
+ * occupied inside Settings → Plugins. dsh 0.3.0 deleted that page and its slot
+ * (`dsh-client-ui-settings-plugins` is not published for 0.3), so the fallback
+ * is now the plugin's own Settings page: a `settings.section` entry, which both
+ * lines declare (the settings shell owns the slot) and which needs no other
+ * plugin to be composed.
  *
  * Three facts about the slot registry shape this module:
  *
@@ -27,8 +32,8 @@
 /** The official keyed seat on the sidebar Plugins page, keyed by package name. */
 export const BUNDLE_CONFIG_SEAT = 'plugins.bundle.config'
 
-/** The list seat inside Settings → Plugins, declared by the settings section. */
-export const SETTINGS_TAB_SEAT = 'settings.plugins.tab'
+/** A plugin-owned Settings page, declared by the settings shell. */
+export const SETTINGS_SECTION_SEAT = 'settings.section'
 
 /** The slice of the client slot registry this module uses. */
 export interface SeatRegistry {
@@ -51,8 +56,8 @@ export interface SeatHost {
 export interface CardSeats {
   /** The official keyed seat; the caller keys it by bundle package name. */
   readonly official: () => (() => void) | undefined
-  /** The Settings list seat; the caller supplies its id, label and locale. */
-  readonly settingsTab: () => (() => void) | undefined
+  /** The plugin's own Settings page; the caller supplies its id, label and locale. */
+  readonly settingsSection: () => (() => void) | undefined
   /** Called once per seat that refused a registration, for a diagnostic. */
   readonly onRefused?: (seat: string, error: unknown) => void
 }
@@ -111,9 +116,9 @@ export function installConfigCard(host: SeatHost, seats: CardSeats): () => void 
   // Its declaration arrives when the settings section mounts, which is after the
   // shell declares the official seats — so on a harness that renders the Plugins
   // page this callback finds `official` already live and contributes nothing.
-  const stopWaiting = host.slots.inject(SETTINGS_TAB_SEAT, () => {
+  const stopWaiting = host.slots.inject(SETTINGS_SECTION_SEAT, () => {
     if (stopped || official !== undefined || fallback !== undefined) return () => {}
-    const dispose = attempt(SETTINGS_TAB_SEAT, seats.settingsTab)
+    const dispose = attempt(SETTINGS_SECTION_SEAT, seats.settingsSection)
     if (dispose === undefined) return () => {}
     fallback = dispose
     // The registration above emits `slots/changed`, so a reconcile may have taken
