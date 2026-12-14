@@ -170,6 +170,24 @@ async function settled(ledger: Ledger, localId: string): Promise<VideoTask> {
 
 const posts = (fake: Fixture): number => fake.requests.filter(entry => entry.method === 'POST').length
 
+/**
+ * Wait for a path to disappear.
+ *
+ * The delivered copy is dropped *after* the ledger records the delivery (the
+ * other order would drop a file whose delivery was never written), so observing
+ * `succeeded` does not yet mean the staging copy is gone. A Linux CI runner
+ * loses that race often enough to have failed a release; the guarantee being
+ * tested is "gone once delivery is on record", not "gone before the row flips".
+ */
+async function gone(path: string): Promise<void> {
+  const deadline = Date.now() + 2_000
+  for (;;) {
+    if (await stat(path).then(() => false, () => true)) return
+    if (Date.now() > deadline) throw new Error(`${path} is still there`)
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+}
+
 describe('the project manifest', () => {
   it('reads defaults, style, characters and directory mappings', () => {
     const manifest = parseManifest([
@@ -233,7 +251,7 @@ describe('a generation from a workspace conversation', () => {
     expect(listTasks(runtime, { taskId: task.localId }).tasks[0]?.artifactLocation).toBe('renders/untitled/v001.mp4 in the workspace')
 
     // The download was only a staging copy.
-    await expect(stat(join(ledger.home, 'outputs', task.localId, `${task.localId}.mp4`))).rejects.toThrow()
+    await gone(join(ledger.home, 'outputs', task.localId, `${task.localId}.mp4`))
     expect(posts(fake)).toBe(1)
   })
 
